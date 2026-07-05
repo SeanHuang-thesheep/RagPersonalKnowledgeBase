@@ -60,6 +60,15 @@ def test_large_section_splits_with_overlap(tmp_path):
     assert chunks[0].body[-4:] in chunks[1].body
 
 
+def test_no_orphan_overlap_only_chunk(tmp_path):
+    blocks = "\n\n".join(f"block{i} alpha beta gamma delta" for i in range(6))
+    md = _write(tmp_path, f"## S\n\n{blocks}\n\n## T\n\nnext section body\n")
+    chunks = chunk_markdown(md, target_tokens=10, overlap_ratio=0.3, add_context_header=False)
+    s_chunks = [c for c in chunks if c.heading_path == ["S"]]
+    # 每个 S 段 chunk 都含真实内容（不存在只由重叠种子构成的孤儿块）
+    assert all("block" in c.body for c in s_chunks)
+
+
 def test_order_increments(tmp_path):
     md = _write(tmp_path, "## A\n\nx\n\n## B\n\ny\n")
     chunks = chunk_markdown(md)

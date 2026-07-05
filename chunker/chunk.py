@@ -10,6 +10,7 @@ _PAGE = re.compile(r"^<!--\s*(?:page|slide)\s+(\d+)\s*-->\s*$")
 
 
 def _estimate_tokens(text: str) -> int:
+    # 近似占位：字符数/4。B 阶段选定 embedding 后可换成真 tokenizer。
     return max(1, len(text) // 4)
 
 
@@ -38,26 +39,30 @@ def chunk_markdown(md_path, *, target_tokens=800, overlap_ratio=0.15, add_contex
     cur_block = []          # list[str]
     order = 0
     prev = None             # last emitted Chunk
+    new_content = False
 
     def heading_path():
         return [t for (_lv, t) in heading_stack]
 
     def flush_block():
-        nonlocal cur_block
+        nonlocal cur_block, new_content
         if cur_block:
             b = "\n".join(cur_block).strip()
             if b:
                 buffer_blocks.append(b)
+                new_content = True
             cur_block = []
 
     def buffer_text():
         return "\n\n".join(buffer_blocks).strip()
 
     def emit(overlap_seed=None):
-        nonlocal order, prev, buffer_blocks, chunk_start_page
+        nonlocal order, prev, buffer_blocks, chunk_start_page, new_content
         body = buffer_text()
-        if not body:
+        if not body or not new_content:
+            # 无正文，或缓冲里只剩上一块的重叠种子（无新内容）→ 不产出孤儿 chunk
             buffer_blocks = [overlap_seed] if overlap_seed else []
+            new_content = False
             chunk_start_page = current_page
             return
         hp = heading_path()
@@ -72,6 +77,7 @@ def chunk_markdown(md_path, *, target_tokens=800, overlap_ratio=0.15, add_contex
         prev = ch
         order += 1
         buffer_blocks = [overlap_seed] if overlap_seed else []
+        new_content = False
         chunk_start_page = current_page
 
     for line in lines:
@@ -95,6 +101,7 @@ def chunk_markdown(md_path, *, target_tokens=800, overlap_ratio=0.15, add_contex
         if line.strip() == "":
             flush_block()
             bt = buffer_text()
+            # 已知局限：单个超过 target 的块（无空行的长段落）不硬切，整块成一个 chunk。
             if bt and _estimate_tokens(bt) > target_tokens:
                 seed = bt[-int(len(bt) * overlap_ratio):] if overlap_ratio > 0 else None
                 emit(overlap_seed=seed)
