@@ -8,8 +8,9 @@
 | 解析 | `office` | `.docx` / `.pptx` → 结构化 Markdown（含 OMML 公式线性化） |
 | 内容增强 | `caption` | 为 Markdown 中的图片生成描述，填入 alt（OpenAI 视觉） |
 | 内容增强 | `pdfmath` | 把 PDF 渲染出的 `![math]` 公式图转写为线性式 `$...$`（OpenAI 视觉） |
+| 分块 | `chunker` | 结构感知切分 Markdown → 带层级面包屑的 chunk（JSONL） |
 
-入库管线：`PDF/docx/pptx → (denoise/office) Markdown+图片 → (caption/pdfmath) 图片描述+公式填入 → 待分块 / 向量化 / 索引`。
+入库管线：`PDF/docx/pptx → (denoise/office) Markdown+图片 → (caption/pdfmath) 图片描述+公式填入 → (chunker) 分块 → 待向量化 / 索引`。
 
 ## 安装
 ```
@@ -117,6 +118,26 @@ python -m pdfmath.cli book.md -o book.math.md
 
 ---
 
+## 结构感知分块（`chunker`）
+
+把 Markdown 按结构切成 chunk（供后续 embedding / 向量库入库），每个 chunk 自带层级面包屑 + 上下文头。
+
+```
+python -m chunker.cli doc.md -o doc.chunks.jsonl
+```
+```python
+from chunker import chunk_markdown, write_jsonl
+chunks = chunk_markdown("doc.md", target_tokens=800, overlap_ratio=0.15)  # -> list[Chunk]
+```
+
+要点：
+- 结构感知：在标题、`<!-- page N -->` 边界与目标大小处切，不跨章节；大章节按 `target_tokens` 切 + `overlap_ratio` 重叠。
+- **上下文头**拼进 chunk 文本并一起被 embedding：`[文档: stem › 章节 › 子标题 · 第N页]`，让片段自带来源与层级。
+- 元数据：`heading_path`（层级面包屑）、`page`、`parent_id`（同章节链，隐式 graph）、`order`。
+- 输出 JSONL（每行一个 chunk），是向量库入库的通用格式。
+
+---
+
 ## 测试
 ```
 python -m pytest
@@ -124,4 +145,5 @@ python -m pytest
 （`caption` / `pdfmath` 的测试默认全程 mock，不联网、不产生 API 费用。）
 
 ## 路线图（已规划，未实现）
-- 分块 + 向量化 + 向量库（入库管线第 4–6 步）
+- 向量化（embedding）+ 向量库 / 索引（入库管线第 5–6 步）
+- 检索 + 生成（第 7–8 步）
