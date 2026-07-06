@@ -161,11 +161,27 @@ hits = store.query(query_embedding, k=5)               # [{id, document, metadat
 
 ---
 
+## 检索评测（`ragbench`）
+
+评测**检索**质量（生成评测待第 7–8 步）。从 chunk JSONL 合成中英双语标注集，对 Chroma 索引跑 Recall@k + MRR，**中英分开报告**以量化跨语言检索损失。用于回归/消融：改 chunk 大小、embedding、`k` 后重跑看指标涨跌。
+
+```
+# 需 OPENAI_API_KEY
+python -m ragbench.cli gen doc.chunks.jsonl -o golden.jsonl --n 50   # 合成标注集（LLM 出题）
+python -m ragbench.cli run golden.jsonl --db ./vecdb                 # 跑指标，中英分开打印
+```
+
+要点：
+- 标注集合成：过滤低质 chunk → 随机抽样 → LLM 为每 chunk 生成英/中各一问（gold=该 chunk）；落成可编辑 JSONL、`seed` 可复现。
+- 指标 `Recall@k`（k=1/3/5/10）+ `MRR`，按语言分组 → 直接看出"中文查英文"的跨语言间隙。
+
+---
+
 ## 测试
 ```
 python -m pytest
 ```
-（`caption` / `pdfmath` / `indexer` 的测试默认全程 mock，不联网、不产生 API 费用。）
+（`caption` / `pdfmath` / `indexer` / `ragbench` 的测试默认全程 mock，不联网、不产生 API 费用。）
 
 ## 路线图（已规划，未实现）
 - 检索 + 生成（入库管线第 7–8 步）
