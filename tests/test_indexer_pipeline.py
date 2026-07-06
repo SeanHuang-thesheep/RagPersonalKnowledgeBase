@@ -38,7 +38,7 @@ def test_index_count_and_query(tmp_path):
         _chunk("d-2", "gamma text", "gamma body", ["B"], None, None, 2),
     ]
     jl = _jsonl(tmp_path, chunks)
-    store = ChromaStore(str(tmp_path / "db"), "kb")
+    store = ChromaStore(str(tmp_path / "db"), "knowledge")
     n = index_jsonl(jl, db_path=str(tmp_path / "db"), embedder=FakeEmbedder(), store=store)
     assert n == 3
     assert store.count() == 3
@@ -50,7 +50,7 @@ def test_index_count_and_query(tmp_path):
 def test_metadata_roundtrip_and_none(tmp_path):
     chunks = [_chunk("d-2", "gamma text", "gamma body", ["B", "B.1"], None, None, 2)]
     jl = _jsonl(tmp_path, chunks)
-    store = ChromaStore(str(tmp_path / "db"), "kb")
+    store = ChromaStore(str(tmp_path / "db"), "knowledge")
     index_jsonl(jl, db_path=str(tmp_path / "db"), embedder=FakeEmbedder(), store=store)
     m = store.query([0.0, 0.0, 1.0], k=1)[0]["metadata"]
     assert m["heading_path"] == "B › B.1"

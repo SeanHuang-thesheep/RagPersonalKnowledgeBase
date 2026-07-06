@@ -2,7 +2,7 @@ from indexer.store import ChromaStore
 
 
 def test_add_count_query(tmp_path):
-    store = ChromaStore(str(tmp_path / "db"), "kb")
+    store = ChromaStore(str(tmp_path / "db"), "knowledge")
     store.add(
         ids=["a", "b", "c"],
         embeddings=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],

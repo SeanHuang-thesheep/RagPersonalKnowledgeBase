@@ -8,7 +8,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="把 chunk JSONL 向量化并存入 Chroma。")
     parser.add_argument("input", help="输入 .chunks.jsonl 路径")
     parser.add_argument("--db", default="./vecdb", help="Chroma 持久化目录")
-    parser.add_argument("--collection", default="kb")
+    parser.add_argument("--collection", default="knowledge")
     parser.add_argument("--batch-size", type=int, default=64)
     args = parser.parse_args(argv)
 

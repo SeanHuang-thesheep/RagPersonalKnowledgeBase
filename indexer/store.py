@@ -1,17 +1,13 @@
 class ChromaStore:
-    def __init__(self, path: str, collection: str = "kb"):
+    def __init__(self, path: str, collection: str = "knowledge"):
         import chromadb
 
-        # chromadb 1.5.9 requires collection names to be 3-512 characters
-        # long. Pad short names (e.g. the default "kb") so callers can keep
-        # using short, human-friendly identifiers.
-        name = collection
-        if len(name) < 3:
-            name = (name + "col")[: max(3, len(name))]
-
+        # 注意：chromadb 要求集合名 3-512 字符（[a-zA-Z0-9._-]，首尾字母数字）。
+        # 我们用合法默认名，并直接透传调用方的名字——非法名由 chromadb 明确报错，
+        # 不做静默改名，避免"传入名与实际名不一致"的隐蔽陷阱。
         self._client = chromadb.PersistentClient(path=path)
         self._col = self._client.get_or_create_collection(
-            name=name,
+            name=collection,
             metadata={"hnsw:space": "cosine"},
             embedding_function=None,
         )

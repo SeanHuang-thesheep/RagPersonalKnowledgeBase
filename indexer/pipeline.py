@@ -15,7 +15,7 @@ def _metadata(ch: dict) -> dict:
     }
 
 
-def index_jsonl(jsonl_path, *, db_path, collection="kb", embedder=None, batch_size=64, store=None) -> int:
+def index_jsonl(jsonl_path, *, db_path, collection="knowledge", embedder=None, batch_size=64, store=None) -> int:
     if not os.path.isfile(jsonl_path):
         raise FileNotFoundError(f"JSONL not found: {jsonl_path}")
     chunks = []
