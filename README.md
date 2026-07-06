@@ -9,8 +9,9 @@
 | 内容增强 | `caption` | 为 Markdown 中的图片生成描述，填入 alt（OpenAI 视觉） |
 | 内容增强 | `pdfmath` | 把 PDF 渲染出的 `![math]` 公式图转写为线性式 `$...$`（OpenAI 视觉） |
 | 分块 | `chunker` | 结构感知切分 Markdown → 带层级面包屑的 chunk（JSONL） |
+| 向量化 / 索引 | `indexer` | chunk JSONL → OpenAI embedding → 本地 Chroma 向量库 |
 
-入库管线：`PDF/docx/pptx → (denoise/office) Markdown+图片 → (caption/pdfmath) 图片描述+公式填入 → (chunker) 分块 → 待向量化 / 索引`。
+入库管线：`PDF/docx/pptx → (denoise/office) Markdown+图片 → (caption/pdfmath) 图片描述+公式填入 → (chunker) 分块 → (indexer) 向量化+入库 → 可检索`。
 
 ## 安装
 ```
@@ -138,12 +139,33 @@ chunks = chunk_markdown("doc.md", target_tokens=800, overlap_ratio=0.15)  # -> l
 
 ---
 
+## 向量化 + 向量库（`indexer`）
+
+把 chunk JSONL 向量化并存入本地 Chroma 向量库，供检索。
+
+```
+# 需先设置环境变量 OPENAI_API_KEY
+python -m indexer.cli doc.chunks.jsonl --db ./vecdb --collection knowledge
+```
+```python
+from indexer import index_jsonl, ChromaStore
+index_jsonl("doc.chunks.jsonl", db_path="./vecdb")     # -> 入库条数
+store = ChromaStore("./vecdb", "knowledge")
+hits = store.query(query_embedding, k=5)               # [{id, document, metadata, distance}]
+```
+
+要点：
+- embedding 模型 **OpenAI `text-embedding-3-small`**（多语言，中英混检）；可注入客户端，测试离线不花钱。
+- **embed 用 chunk 的 `text`（含上下文头）、存 `body`（干净正文）** —— 上下文增强向量、返回干净内容 + 元数据（供溯源/生成）。
+- 向量库 **Chroma**（嵌入式持久化、cosine、元数据过滤）；向量由我方提供，不触发模型下载。
+
+---
+
 ## 测试
 ```
 python -m pytest
 ```
-（`caption` / `pdfmath` 的测试默认全程 mock，不联网、不产生 API 费用。）
+（`caption` / `pdfmath` / `indexer` 的测试默认全程 mock，不联网、不产生 API 费用。）
 
 ## 路线图（已规划，未实现）
-- 向量化（embedding）+ 向量库 / 索引（入库管线第 5–6 步）
-- 检索 + 生成（第 7–8 步）
+- 检索 + 生成（入库管线第 7–8 步）
