@@ -10,8 +10,10 @@
 | 内容增强 | `pdfmath` | 把 PDF 渲染出的 `![math]` 公式图转写为线性式 `$...$`（OpenAI 视觉） |
 | 分块 | `chunker` | 结构感知切分 Markdown → 带层级面包屑的 chunk（JSONL） |
 | 向量化 / 索引 | `indexer` | chunk JSONL → OpenAI embedding → 本地 Chroma 向量库 |
+| 检索 + 生成 | `qa` | 问题 → 召回 top-k → grounding 生成答案 + 溯源（OpenAI） |
 
-入库管线：`PDF/docx/pptx → (denoise/office) Markdown+图片 → (caption/pdfmath) 图片描述+公式填入 → (chunker) 分块 → (indexer) 向量化+入库 → 可检索`。
+入库管线：`PDF/docx/pptx → (denoise/office) Markdown+图片 → (caption/pdfmath) 图片描述+公式填入 → (chunker) 分块 → (indexer) 向量化+入库`。
+查询：`问题 → (qa) 检索 + 生成 → 答案 + 来源`。**至此端到端 RAG 打通。**（`ragbench` 提供检索评测。）
 
 ## 安装
 ```
@@ -161,6 +163,27 @@ hits = store.query(query_embedding, k=5)               # [{id, document, metadat
 
 ---
 
+## 问答（`qa`）— 检索 + 生成
+
+端到端问答：问题 → 向量库召回 top-k → grounding 生成答案 + 溯源。
+
+```
+# 需 OPENAI_API_KEY；索引已由 indexer 建好
+python -m qa.cli "这个 ODE 的阶数是多少？" --db ./vecdb
+```
+```python
+from qa import ask
+res = ask("What is the order of the ODE?", db_path="./vecdb")   # -> RagAnswer(answer, sources)
+```
+
+要点：
+- **grounding**：系统提示强制"只依据召回的上下文作答，无据就说未找到、不编"；空召回**短路不调 LLM**。
+- **溯源**：`sources` 含 doc / 章节 / 页码 / chunk id；CLI 在答案后附来源列表。
+- 生成 prompt 带 `MATH_NOTATION_RULES`，让 LLM 正确解读检索文本里的 `y^2`、`(dy)/(dt)`、矩阵 `[(..),(..)]`。
+- 生成用 `gpt-4o-mini`；可注入 chat/embedder，测试离线。
+
+---
+
 ## 检索评测（`ragbench`）
 
 评测**检索**质量（生成评测待第 7–8 步）。从 chunk JSONL 合成中英双语标注集，对 Chroma 索引跑 Recall@k + MRR，**中英分开报告**以量化跨语言检索损失。用于回归/消融：改 chunk 大小、embedding、`k` 后重跑看指标涨跌。
@@ -181,7 +204,7 @@ python -m ragbench.cli run golden.jsonl --db ./vecdb                 # 跑指标
 ```
 python -m pytest
 ```
-（`caption` / `pdfmath` / `indexer` / `ragbench` 的测试默认全程 mock，不联网、不产生 API 费用。）
+（`caption` / `pdfmath` / `indexer` / `ragbench` / `qa` 的测试默认全程 mock，不联网、不产生 API 费用。）
 
 ## 路线图（已规划，未实现）
-- 检索 + 生成（入库管线第 7–8 步）
+- 生成侧评测（faithfulness / 答案正确性，LLM-as-judge）
